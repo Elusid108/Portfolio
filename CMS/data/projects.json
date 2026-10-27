@@ -38780,7 +38780,8 @@
         "fit": {
           "scale": 1,
           "x": 58.2,
-          "y": 61.9
+          "y": 57.1,
+          "rotate": 0
         },
         "thumbnail": "media/Lighting/Inflatable Tubes/Inflatable-Tubes-img-3d3d4e-thumb.webp"
       },
@@ -38901,7 +38902,9 @@
         ]
       }
     ],
-    "slug": "inflatable-tubes"
+    "slug": "inflatable-tubes",
+    "linkHeroImages": true,
+    "draft": false
   },
   {
     "id": "9925",
@@ -44232,12 +44235,13 @@
       {
         "url": "media/Electronics/Discobasket/Discobasket-vid-a0526c.mp4",
         "fit": {
-          "scale": 1.5,
-          "x": 48.5,
-          "y": 100
+          "scale": 1.55,
+          "x": 48.4,
+          "y": 100,
+          "rotate": 0
         },
-        "poster": "media/Electronics/Discobasket/Discobasket-vid-a0526c-poster.webp",
-        "thumbnail": "media/Electronics/Discobasket/Discobasket-vid-a0526c-poster-thumb.webp"
+        "poster": "media/Electronics/Discobasket/Discobasket-img-edd509.webp",
+        "thumbnail": "media/Electronics/Discobasket/Discobasket-img-edd509-thumb.webp"
       },
       {
         "url": "media/Electronics/Discobasket/Discobasket-vid-4171ca.mp4",
@@ -44326,7 +44330,9 @@
         ]
       }
     ],
-    "slug": "discobasket"
+    "slug": "discobasket",
+    "linkHeroImages": true,
+    "draft": false
   },
   {
     "title": "Pyramid Steps",
@@ -45982,11 +45988,25 @@
       },
       {
         "url": "media/Lighting/Glow Lounge/Glow-Lounge-vid-258729.mp4",
-        "thumbnail": "media/Lighting/Glow Lounge/Glow-Lounge-vid-258729-poster-thumb.webp"
+        "fit": {
+          "scale": 1.25,
+          "x": 0.1,
+          "y": 25.2,
+          "rotate": 0
+        },
+        "poster": "media/Lighting/Glow Lounge/Glow-Lounge-img-f5ea6d.webp",
+        "thumbnail": "media/Lighting/Glow Lounge/Glow-Lounge-img-f5ea6d-thumb.webp"
       },
       {
         "url": "media/Lighting/Glow Lounge/Glow-Lounge-vid-dfb38d.mp4",
-        "thumbnail": "media/Lighting/Glow Lounge/Glow-Lounge-vid-dfb38d-poster-thumb.webp"
+        "fit": {
+          "scale": 1.25,
+          "x": 47.3,
+          "y": 83.5,
+          "rotate": 0
+        },
+        "poster": "media/Lighting/Glow Lounge/Glow-Lounge-img-480a48.webp",
+        "thumbnail": "media/Lighting/Glow Lounge/Glow-Lounge-img-480a48-thumb.webp"
       }
     ],
     "files": [],
