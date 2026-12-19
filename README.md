@@ -2,9 +2,9 @@
 
 This is the source for my personal portfolio website — a showcase of work spanning lighting design, art installations, electronics, apps, fabrication, and systems integration.
 
-The local authoring tool is **CMS v2.8.4 Local**.
+The local authoring tool is **CMS v2.9.0 Local**.
 
-The live site (`[index.html](index.html)`) is a static single-page app built with React 18. It reads its content from a JSON block embedded in the page and needs no backend, so GitHub Pages or any static host can serve it. When you publish, the CMS precompiles the page's JSX (esbuild) and its Tailwind CSS into `assets/`, so visitors never download a compiler. Publishing also writes a readable, search-indexable page per project under `[projects/](projects/)`, forwarding pages and social preview cards under `[share/](share/)`, and `sitemap.xml`, `robots.txt`, `404.html` and favicons.
+The live site (`[index.html](index.html)`) is a static single-page app built with React 18. The page ships with the homepage as plain HTML (so search engines and AI agents can read it without running JavaScript), a short summary of each project, and loads a project's full detail when it is opened. It needs no backend, so GitHub Pages or any static host can serve it. When you publish, the CMS precompiles the page's JSX (esbuild) and its Tailwind CSS into `assets/`, so visitors never download a compiler. Publishing also writes a readable, search-indexable page per project under `[projects/](projects/)`, forwarding pages and social preview cards under `[share/](share/)`, and `sitemap.xml`, `robots.txt`, `llms.txt`, `llms-full.txt`, `404.html` and favicons.
 
 Projects are organized into six categories that map to folders under `[media/](media/)`:
 
@@ -57,7 +57,7 @@ Portfolio/
 │   │       ├── share-cards.js        # Canvas renderer for social preview cards
 │   │       └── gemini-*.js           # Gemini settings + copy helpers
 │   ├── template/
-│   │   └── Portfolio Template.html   # Site template with {{PORTFOLIO_DATA}}, {{MODEL_VIEWER_CORE}}, {{SITE_META}}
+│   │   └── Portfolio Template.html   # Site template with {{PORTFOLIO_DATA}}, {{STATIC_HOME}} etc. placeholders
 │   ├── data/
 │   │   ├── projects.json        # Source of truth for all portfolio projects
 │   │   ├── settings.json        # Site-wide settings (about, socials, contact form, sharing)
@@ -94,7 +94,11 @@ npm install
 npm start
 ```
 
-Then open `http://localhost:3000` in a browser. The CMS has no login, so the server only listens on `127.0.0.1` (set `HOST` to override) and rejects API writes that come from other sites' pages. On Windows, `[CMS/launch.bat](CMS/launch.bat)` is a convenience script that frees up port 3000 if it's already in use, starts the server, and opens the admin UI automatically.
+Then open `http://localhost:3000` in a browser. The CMS has no login, so the server only listens on `127.0.0.1` (set `HOST` to override) and rejects API writes that come from other sites' pages. On Windows, double-click `[CMS/launch.bat](CMS/launch.bat)`: it starts the server with no console window and the server opens the admin UI itself. If the CMS is already running it just opens the browser.
+
+The server shuts itself down about 10 seconds after the last CMS or preview tab closes, once any running upload, video encode or publish has finished (and after 2 minutes if no tab ever connects). `npm start -- --keep-alive` (or `CMS_KEEP_ALIVE=1`) keeps it running. With no console, output goes to `CMS/logs/cms.log` (the previous run is kept as `cms.prev.log`).
+
+Every save of `projects.json` / `settings.json` is written to a temporary file and renamed into place, and the last 20 versions are kept in `CMS/data/backups/`. If a data file is ever unreadable the CMS loads the newest good backup and keeps the damaged file beside it.
 
 ### Editing Content
 
@@ -173,21 +177,51 @@ The gallery item stores everything the site needs:
 }
 ```
 
-On the live site, models open in the lightbox in a three.js viewer (`[CMS/public/js/model-viewer-core.js](CMS/public/js/model-viewer-core.js)`, inlined into `index.html` at publish time). Auto-rotate is on by default; visitors can turn it off. The model's bounding-box center is placed at the origin. Left-click a point on the mesh to orbit around that point; click empty space (or Reset) to return the pivot to the center. Drag to orbit, right-drag or two-finger drag to pan, wheel or pinch to zoom — mouse, touch and stylus all go through pointer events. After a pan, the camera trucks via a view offset; the click-pivot is session-only and is not stored in the gallery JSON. three.js is loaded from a CDN import map only when a model is actually opened, so pages without models pay nothing. Self-hosted videos without audio loop by default; videos with audio do not. The lightbox has no share control — visitors share the project page instead. Opening a related in-site project remounts the project dialog at the top so the previous banner cannot flash through.
+On the live site, models open in the lightbox in a three.js viewer (`[CMS/public/js/model-viewer-core.js](CMS/public/js/model-viewer-core.js)`, published as `assets/viewer.<hash>.js` and fetched the first time a visitor opens a model). Auto-rotate is on by default; visitors can turn it off. The model's bounding-box center is placed at the origin. Left-click a point on the mesh to orbit around that point; click empty space (or Reset) to return the pivot to the center. Drag to orbit, right-drag or two-finger drag to pan, wheel or pinch to zoom — mouse, touch and stylus all go through pointer events. After a pan, the camera trucks via a view offset; the click-pivot is session-only and is not stored in the gallery JSON. three.js is loaded from a CDN import map only when a model is actually opened, so pages without models pay nothing. Self-hosted videos without audio loop by default; videos with audio do not. The lightbox has no share control — visitors share the project page instead. Opening a related in-site project remounts the project dialog at the top so the previous banner cannot flash through.
 
-### Publishing
+### Preview and Publish
 
-Clicking **Publish Website** first asks `GET /api/share-cards/plan` which cards actually changed, renders only those in the browser (`[CMS/public/js/share-cards.js](CMS/public/js/share-cards.js)`, uploaded via `POST /api/share-cards`), then triggers `[CMS/lib/publish.js](CMS/lib/publish.js)`, which:
+The header has two buttons:
+
+- **Preview** saves pending edits, builds the site into `CMS/.preview/` (not tracked by git, analytics off, local media) and opens it at `http://localhost:3000/preview/`. Nothing in the repository's published files changes and nothing is pushed.
+- **Publish** saves pending edits, renders any changed social cards, then runs `[CMS/lib/deploy.js](CMS/lib/deploy.js)`:
+  1. Checks the folder is on `main` and not behind or diverged from GitHub (fast-forwards if it is only behind).
+  2. Builds the site (below).
+  3. If media repos are enabled, commits and pushes each media repo that changed and waits until the new files are reachable.
+  4. Commits **only** the generated site output and `CMS/data/` (never code changes) as `Publish: <changed projects>` and pushes to `main`.
+  5. Polls `https://chrismoore.me/version.json` until it reports the new build, then shows **Live**.
+
+  Git uses the credentials already set up on the computer; the CMS stores no tokens. Any git error is shown as-is in the publish dialog. `DEPLOY_DRY_RUN=1` builds and lists what would be committed without committing or pushing.
+
+The build (`[CMS/lib/publish.js](CMS/lib/publish.js)`):
 
 1. Reads the current `projects.json` and `settings.json` (drafts are excluded). Any project without a URL `slug` gets a permanent one, saved back to `projects.json`.
-2. Loads `[CMS/template/Portfolio Template.html](CMS/template/Portfolio%20Template.html)`, the React-based site template, and compiles it with `[CMS/lib/build.js](CMS/lib/build.js)`: the `<script type="text/babel">` JSX becomes `assets/app.<hash>.js`, and the Tailwind classes plus the template's `<style>` block become `assets/site.<hash>.css`. A compile error stops the publish.
-3. Replaces `{{PORTFOLIO_DATA}}` with the project/settings JSON, `{{MODEL_VIEWER_CORE}}` with the 3D viewer source, and `{{SITE_META}}` with the site-wide Open Graph / Twitter tags. CMS-only fields such as `specsData` are dropped. Models with more than 50 parts get their part list written to `<model>.parts.json` beside the GLB, which is loaded only when the model is opened.
-4. Writes the result to `index.html` at the repository root.
-5. Writes `projects/<slug>/index.html` for each published project, plus `sitemap.xml`, `robots.txt`, `404.html` and favicons (`[CMS/lib/pages.js](CMS/lib/pages.js)`). It also writes the `share/<id>.html` forwards and removes pages and cards for projects that are no longer published.
+2. Compiles `[CMS/template/Portfolio Template.html](CMS/template/Portfolio%20Template.html)` with `[CMS/lib/build.js](CMS/lib/build.js)` into `assets/`: `app.<hash>.js` (the site), `vendor.<hash>.js` (React, self-hosted), `viewer.<hash>.js` (3D viewer, loaded on demand), `site.<hash>.css` and `fonts/` (Inter and JetBrains Mono, self-hosted). A compile error stops the publish.
+3. Writes `index.html` with: a summary of every project as JSON, the homepage as plain HTML inside `#root` (replaced by the app when it starts, and left in place if the app fails), JSON-LD structured data (Person, WebSite, project list), the Open Graph tags, and the analytics tag.
+4. Writes per project: `projects/<slug>/index.html` (readable page with breadcrumb and structured data), `data.json` (full detail, fetched when the project is opened on the homepage) and `index.md` (Markdown copy for AI agents) — `[CMS/lib/pages.js](CMS/lib/pages.js)`.
+5. Writes `sitemap.xml` (with last-modified dates), `robots.txt`, `llms.txt` (index of the site for AI agents), `llms-full.txt` (every project in one Markdown file), `404.html`, favicons, `version.json`, and the `share/<id>.html` forwards. Pages and cards for projects that are no longer published are removed.
 
-Before publishing (or any time after), you can preview the currently-published site locally at `http://localhost:3000/preview`.
+A failure writing project pages or the sitemap fails the publish; favicon or share-page problems are reported as warnings.
 
-Because publishing regenerates `index.html` and the `share/<id>.html` pages, **those should be treated as generated output** — content changes should always go through the CMS and a re-publish, not direct edits to the files, or they'll be lost the next time you publish. Share card JPEGs are rewritten only when that card's inputs changed.
+All of these are **generated output** — change content in the CMS and publish again rather than editing the files.
+
+### Search engines, AI agents and analytics
+
+- **Image descriptions:** each gallery image has a *Description (alt text)* field in its edit popup, with a *Draft with Gemini* button. The Media tab shows how many images still lack one. Without one, the caption or "`<title>` — `<category>` project, image N of M" is used.
+- **Settings → Sharing:** *Your name* and *Role* feed the page title and structured data. *Google Analytics measurement ID* (`G-…`) puts GA4 on the homepage and every project page; leave it empty to turn analytics off. Previews never load analytics.
+- Opening a project on the homepage is reported to GA4 as a view of `/projects/<slug>/`, so **Reports → Engagement → Pages and screens** shows one row per project whether visitors arrived directly or through the homepage. Events: `model_open`, `video_play`, `contact_submit`, `filter_tag`.
+
+### Media repos (GitHub Pages 1 GB limit)
+
+GitHub Pages allows 1 GB per published site, and `media/` alone is larger than that. `npm run media-migrate` (in `CMS/`, from the `main` checkout) moves media into small public repos (`portfolio-media-1`, `-2`, …), each its own Pages site:
+
+- Run it with no arguments to see the plan; `-- --apply` creates the repos with the GitHub CLI, uploads, and stops the main repo tracking `media/`. It can be re-run safely.
+- Files stay in `media/` on disk. Each media repo's git data lives in `.media-repos/` (ignored) and tracks only its own project folders, listed in `CMS/data/media-shards.json`.
+- New project folders go to the emptiest repo on the next publish; a repo stops taking new projects at 800 MB. When all are full, publish says so: run `npm run media-migrate -- --add-repo --apply`.
+- Published pages then use absolute media URLs (`https://<account>.github.io/portfolio-media-N/media/...`); previews keep using local files.
+- Renaming or re-categorising a project moves its folder, so its media is uploaded again under the new name on the next publish.
+
+`npm run resize-images` reports how much space existing full-size images would save at the cap new uploads get (2400 px long side); `-- --apply` rewrites them in place.
 
 ### Social sharing (Open Graph)
 
@@ -215,12 +249,12 @@ npm run migrate
 
 ### Deploying Changes
 
-Once you're happy with the preview:
+**Publish** in the CMS does this for you (see above). What happens on GitHub:
 
-1. Commit the updated `index.html`, `assets/`, `projects/`, `share/`, the root SEO files and favicons, and any new files under `media/`.
-2. Push to your Git remote.
-3. The **Deploy site** workflow (`.github/workflows/pages.yml`) copies only the site output into a Pages artifact and deploys it. `CMS/`, which holds drafts, tasks and settings, is never served. One-time setup: repo **Settings → Pages → Source: GitHub Actions**.
-4. GitHub Pages serves the site. After the custom-domain cutover below, that is `https://chrismoore.me` (a project site under a custom domain is mounted at the domain root, so `/share/670` maps to `share/670.html`).
+1. The push to `main` starts the **Deploy site** workflow (`.github/workflows/pages.yml`), which copies only the site output into a Pages artifact and deploys it. `CMS/`, which holds drafts, tasks and settings, is never served. One-time setup: repo **Settings → Pages → Source: GitHub Actions**.
+2. GitHub Pages serves the site at `https://chrismoore.me` (a project site under a custom domain is mounted at the domain root, so `/share/670` maps to `share/670.html`).
+
+Code changes (anything under `CMS/` other than `CMS/data/`) are never included in a publish; commit those yourself.
 
 ### Custom domain (chrismoore.me)
 
@@ -249,12 +283,13 @@ A working check after the flip: `https://chrismoore.me/share/670` should be `200
 
 **Published site**
 
-- React 18.3.1 (UMD build from jsDelivr, deferred)
+- React 18.3.1 (self-hosted in `assets/`, deferred)
+- Inter and JetBrains Mono (self-hosted variable fonts)
 - JSX precompiled with esbuild at publish time
 - Tailwind CSS v3, compiled at publish time
 - three.js (CDN import map, loaded on demand) — 3D model viewer
 - EmailJS — serverless contact form (loaded only when a message is sent)
-- Google Analytics 4
+- Google Analytics 4 (measurement ID from Settings)
 
 ## Notes
 

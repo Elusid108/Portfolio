@@ -5,6 +5,9 @@ const sharp = require('sharp');
 const convertHeic = require('heic-convert');
 const { getProjects, getSettings, writeJSON } = require('./data');
 
+const FULL_IMAGE_MAX = 2400;
+const FULL_IMAGE_QUALITY = 82;
+
 const PORTFOLIO_ROOT = path.join(__dirname, '..', '..');
 const MEDIA_DIR = path.join(PORTFOLIO_ROOT, 'media');
 const DATA_DIR = path.join(__dirname, '..', 'data');
@@ -163,9 +166,12 @@ async function processUpload(file, category, projectName) {
   }
 
   try {
+    // Full-size images are capped at FULL_IMAGE_MAX px on the long side: that is
+    // sharp on a 4K display in the lightbox and a fraction of a camera original.
     await sharp(workingBuffer, { failOn: 'none' })
       .rotate()
-      .webp({ quality: 85 })
+      .resize(FULL_IMAGE_MAX, FULL_IMAGE_MAX, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: FULL_IMAGE_QUALITY })
       .toFile(destPath);
   } catch (err) {
     console.error('Sharp processing error:', err.message);
@@ -419,8 +425,7 @@ function fixFileStructure() {
     }
   }
 
-  const projectsPath = path.join(DATA_DIR, 'projects.json');
-  fs.writeFileSync(projectsPath, JSON.stringify(projects, null, 2), 'utf-8');
+  writeJSON('projects.json', projects);
 
   const removedDirs = removeEmptyDirs(MEDIA_DIR, true);
 
@@ -1143,6 +1148,8 @@ async function trashDroppedAssets(oldEntity, newEntity) {
 }
 
 module.exports = {
+  FULL_IMAGE_MAX,
+  FULL_IMAGE_QUALITY,
   processUpload,
   processFileUpload,
   processResumeUpload,

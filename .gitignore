@@ -5,3 +5,6 @@ debug-*.log
 .cursor/
 _caption-test*
 CMS/public/_*.png
+
+# Local git data of the media repos (see CMS/lib/deploy.js)
+.media-repos/

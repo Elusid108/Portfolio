@@ -31,6 +31,17 @@ function migrate() {
   let projects = raw.projects || [];
   let settings = raw.settings || {};
 
+  // index.html embeds a summary of each project; the rest of it is published
+  // next to the project's page as projects/<slug>/data.json.
+  projects = projects.map(p => {
+    if (!p.hasDetail || !p.slug) return p;
+    const detailPath = path.join(path.dirname(HTML_PATH), 'projects', p.slug, 'data.json');
+    const full = fs.existsSync(detailPath) ? { ...p, ...JSON.parse(fs.readFileSync(detailPath, 'utf-8')) } : p;
+    delete full.hasDetail;
+    delete full.imageThumb;
+    return full;
+  });
+
   projects = projects.map(p => {
     p.image = convertGitHubUrl(p.image);
 

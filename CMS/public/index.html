@@ -157,7 +157,7 @@
     <header class="h-11 shrink-0 flex items-center justify-between px-3 border-b border-zinc-800 bg-zinc-900">
       <div class="flex items-center gap-3 min-w-0">
         <span class="text-sm font-semibold tracking-wide text-zinc-100">CMS</span>
-        <span class="text-[10px] font-mono text-zinc-500">v2.8.4</span>
+        <span class="text-[10px] font-mono text-zinc-500">v2.9.0</span>
         <span id="dirtyDot" class="w-1.5 h-1.5 rounded-full bg-zinc-600 opacity-30" title="Unsaved changes"></span>
       </div>
       <div class="flex items-center gap-1.5">
@@ -174,6 +174,9 @@
         </button>
         <button type="button" onclick="cleanupMedia()" id="cleanupBtn" class="btn-quiet h-8">
           <i class="ph ph-broom"></i> Cleanup
+        </button>
+        <button type="button" onclick="previewSite()" id="previewBtn" class="btn-quiet h-8" title="Open a local preview of the site">
+          <i class="ph ph-desktop"></i> Preview
         </button>
         <button type="button" onclick="publish()" id="pubBtn" class="btn-primary h-8 py-0">
           <i class="ph ph-export"></i> Publish
@@ -360,6 +363,7 @@
                 </div>
               </div>
               <div id="gallery-container" class="flex flex-wrap gap-2"></div>
+              <p id="gallery-alt-count" class="text-[11px] text-zinc-500 mt-2 hidden"></p>
             </div>
 
             <div id="panel-specs" class="editor-tab hidden" data-tab="specs">
@@ -553,6 +557,19 @@
                   <label class="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">Site Description</label>
                   <input type="text" id="site_description" placeholder="Creative Technologist &amp; Systems Integrator" class="field">
                 </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">Your Name</label>
+                  <input type="text" id="person_name" placeholder="Chris Moore" class="field">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">Your Role</label>
+                  <input type="text" id="person_role" placeholder="Taken from the site description if left empty" class="field">
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">Google Analytics Measurement ID</label>
+                  <input type="text" id="ga_measurement_id" placeholder="G-XXXXXXXXXX" class="field font-mono text-xs">
+                  <p class="text-[11px] text-zinc-500 mt-1">Added to the homepage and every project page when you publish. Leave empty to turn analytics off. Local previews are never counted.</p>
+                </div>
               </div>
             </div>
 
@@ -632,21 +649,21 @@
   <div id="publishModal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
       <div class="bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl p-6 max-w-2xl w-full flex flex-col h-[80vh]">
           <div class="flex justify-between items-center mb-4">
-              <h2 class="text-xl font-semibold text-zinc-100">Website Published</h2>
+              <h2 id="publishTitle" class="text-xl font-semibold text-zinc-100">Website Published</h2>
               <button onclick="closeModal()" class="text-zinc-500 hover:text-white"><i class="ph ph-x text-xl"></i></button>
           </div>
           <div class="mb-4 space-y-2">
-            <p class="text-sm text-zinc-400">Your site has been generated at <code class="bg-zinc-800 px-1 rounded text-xs font-mono text-zinc-300">index.html</code> in the Portfolio root.</p>
+            <p id="publishStatusLine" class="text-sm text-zinc-400"></p>
             <p id="publishShareSummary" class="text-xs text-zinc-500"></p>
             <div class="flex gap-3 text-sm">
-                <a href="/preview" target="_blank" class="text-cyan-400 hover:underline flex items-center gap-1"><i class="ph ph-desktop"></i> Preview Locally</a>
+                <a id="publishLiveLink" href="#" target="_blank" rel="noopener" class="hidden text-cyan-400 hover:underline flex items-center gap-1"><i class="ph ph-arrow-square-out"></i> Open the live site</a>
             </div>
           </div>
           <div id="publishShareCard" class="hidden mb-4 flex gap-4 items-start">
             <img id="publishShareCardImg" src="" alt="Site share card preview" class="w-64 aspect-[1200/630] object-cover rounded-lg border border-zinc-800 shadow-sm flex-shrink-0">
             <div class="text-xs text-zinc-500 leading-relaxed">
               <p class="font-semibold text-zinc-300 mb-1">Social preview card</p>
-              <p>This image (and one per project in <code class="bg-zinc-800 px-1 rounded font-mono">share/cards/</code>) is what Facebook, LinkedIn and X show when a link is shared. Commit the <code class="bg-zinc-800 px-1 rounded font-mono">share/</code> folder along with <code class="bg-zinc-800 px-1 rounded font-mono">index.html</code>.</p>
+              <p>This image (and one per project in <code class="bg-zinc-800 px-1 rounded font-mono">share/cards/</code>) is what Facebook, LinkedIn and X show when a link is shared. Publishing pushes the <code class="bg-zinc-800 px-1 rounded font-mono">share/</code> folder along with <code class="bg-zinc-800 px-1 rounded font-mono">index.html</code>.</p>
               <p class="mt-1">Project share links look like <code id="publishShareExample" class="bg-zinc-800 px-1 rounded font-mono"></code></p>
             </div>
           </div>
@@ -654,11 +671,8 @@
               <textarea id="publishCode" class="w-full h-full p-4 font-mono text-xs text-zinc-300 bg-transparent focus:outline-none resize-none" readonly></textarea>
           </div>
           <div class="flex gap-2 justify-end">
-              <button onclick="downloadSource()" class="btn-quiet">
-                   <i class="ph ph-download-simple"></i> Download HTML
-              </button>
-              <button onclick="copyCode()" class="btn-quiet"><i class="ph ph-copy"></i> Copy Code</button>
-              <a href="/preview" target="_blank" class="btn-primary"><i class="ph ph-desktop"></i> Preview Site</a>
+              <button onclick="copyCode()" class="btn-quiet"><i class="ph ph-copy"></i> Copy log</button>
+              <button onclick="closeModal()" class="btn-primary">Done</button>
           </div>
       </div>
   </div>
@@ -2386,9 +2400,14 @@
       if (Array.isArray(p.gallery) && p.gallery.length > 0) {
          p.gallery.forEach(item => {
             if (typeof item === 'string') addGalleryRow(item, '', null, true);
-            else addGalleryRow(item?.url || '', item?.caption || '', item?.fit || null, true, item?.poster || '', item?.thumbnail || '', !!item?.hasAudio, modelDescriptor(item));
+            else {
+                const row = addGalleryRow(item?.url || '', item?.caption || '', item?.fit || null, true, item?.poster || '', item?.thumbnail || '', !!item?.hasAudio, modelDescriptor(item));
+                const altInput = (row || document.querySelector('#gallery-container .gallery-row:last-child'))?.querySelector('.gallery-alt');
+                if (altInput) altInput.value = item?.alt || '';
+            }
          });
       }
+      updateGalleryAltCount();
 
       const relatedContainer = document.getElementById('related-container');
       relatedContainer.innerHTML = '';
@@ -2448,7 +2467,7 @@
             document.getElementById('settingsForm').classList.remove('hidden');
             document.getElementById('railSettingsBtn')?.classList.add('rail-active');
             switchSettingsTab(currentSettingsTab || 'about');
-            ['email', 'instagram', 'linkedin', 'github', 'emailjs_service', 'emailjs_template', 'emailjs_public_key', 'about_headshot', 'skills_hardware', 'skills_lighting', 'skills_software', 'skills_fabrication', 'skills_systems', 'site_url', 'site_title', 'site_description', 'resume_url', 'shop_url'].forEach(key => {
+            ['email', 'instagram', 'linkedin', 'github', 'emailjs_service', 'emailjs_template', 'emailjs_public_key', 'about_headshot', 'skills_hardware', 'skills_lighting', 'skills_software', 'skills_fabrication', 'skills_systems', 'site_url', 'site_title', 'site_description', 'person_name', 'person_role', 'ga_measurement_id', 'resume_url', 'shop_url'].forEach(key => {
                 document.getElementById(key).value = settings[key] || '';
             });
             document.getElementById('hero_pixel_effect').checked = settings.hero_pixel_effect !== false;
@@ -3236,6 +3255,7 @@
             </div>
             <input type="hidden" class="gallery-url" value="${escAttr(url)}">
             <input type="hidden" class="gallery-caption" value="${escAttr(caption)}">
+            <input type="hidden" class="gallery-alt" value="">
             <input type="hidden" class="gallery-fit" value="${escAttr(fitJson)}">
             <input type="hidden" class="gallery-poster" value="${escAttr(poster)}">
             <input type="hidden" class="gallery-thumbnail" value="${escAttr(thumbnail)}">
@@ -3300,6 +3320,7 @@
         itemEditState.row = row;
         const url = row.querySelector('.gallery-url')?.value || '';
         const caption = row.querySelector('.gallery-caption')?.value || '';
+        const alt = row.querySelector('.gallery-alt')?.value || '';
         const poster = row.querySelector('.gallery-poster')?.value || '';
         const fitRaw = row.querySelector('.gallery-fit')?.value || '';
         const isVideo = isVideoPath(url);
@@ -3331,6 +3352,13 @@
                 <label class="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">Caption</label>
                 <input type="text" id="item-edit-gallery-caption" class="field" value="${escAttr(caption)}" placeholder="Shown in the media viewer">
               </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider" for="item-edit-gallery-alt">Description (alt text)</label>
+                  <button type="button" id="item-edit-gallery-alt-draft" class="text-[11px] text-cyan-400 hover:underline" onclick="draftGalleryAlt()"><i class="ph ph-sparkle"></i> Draft with Gemini</button>
+                </div>
+                <textarea id="item-edit-gallery-alt" rows="2" class="field" placeholder="What this shows, in one sentence. Read by screen readers, search engines and AI agents.">${escapeHtml(alt)}</textarea>
+              </div>
               <div class="flex flex-wrap gap-1.5 pt-1">${actions}</div>`,
             onApply: () => { applyGalleryEditFields(); refreshGalleryVisual(row); },
             focusSelector: '#item-edit-gallery-url'
@@ -3349,9 +3377,62 @@
         const urlChanged = !!(urlEl && urlInput && urlEl.value !== urlInput.value);
         if (urlEl && urlInput) urlEl.value = urlInput.value;
         if (capEl && capInput) capEl.value = capInput.value;
+        const altEl = row.querySelector('.gallery-alt');
+        const altInput = document.getElementById('item-edit-gallery-alt');
+        if (altEl && altInput) altEl.value = altInput.value.trim();
+        updateGalleryAltCount();
         if (urlChanged) onGalleryUrlChange(urlEl);
         else refreshGalleryVisual(row);
         isDirty = true;
+    }
+
+    // "3 of 12 images have no description" under the gallery, so gaps are easy to spot.
+    function updateGalleryAltCount() {
+        const el = document.getElementById('gallery-alt-count');
+        if (!el) return;
+        const rows = Array.from(document.querySelectorAll('#gallery-container .gallery-row'))
+            .filter((row) => /\.(webp|jpe?g|png|gif|avif)$/i.test((row.querySelector('.gallery-url')?.value || '').split('?')[0]));
+        const missing = rows.filter((row) => !(row.querySelector('.gallery-alt')?.value.trim() || row.querySelector('.gallery-caption')?.value.trim())).length;
+        el.classList.toggle('hidden', rows.length === 0);
+        el.textContent = missing
+            ? `${missing} of ${rows.length} image${rows.length === 1 ? '' : 's'} have no description yet. Open an image to add one (used by screen readers, search engines and AI agents).`
+            : `All ${rows.length} image${rows.length === 1 ? '' : 's'} have a description.`;
+    }
+
+    // Asks Gemini to describe the image (its poster / thumbnail for videos and models).
+    async function draftGalleryAlt() {
+        const row = itemEditState.row;
+        const field = document.getElementById('item-edit-gallery-alt');
+        const btn = document.getElementById('item-edit-gallery-alt-draft');
+        if (!row || !field) return;
+        const apiKey = window.GeminiSettings && GeminiSettings.getApiKey && GeminiSettings.getApiKey();
+        if (!apiKey) {
+            Toastify({ text: "Add a Gemini API key in Gemini settings first.", duration: 4000, backgroundColor: "#f59e0b" }).showToast();
+            if (window.GeminiSettings) GeminiSettings.open();
+            return;
+        }
+        const image = row.querySelector('.gallery-thumbnail')?.value || row.querySelector('.gallery-poster')?.value || row.querySelector('.gallery-url')?.value || '';
+        const original = btn.innerHTML;
+        btn.innerHTML = '<i class="ph ph-spinner animate-spin"></i> Drafting…';
+        btn.disabled = true;
+        try {
+            const res = await api.post('/gemini/alt', {
+                apiKey,
+                modelId: GeminiSettings.getSelectedTextModel ? GeminiSettings.getSelectedTextModel() : undefined,
+                image,
+                title: document.getElementById('title')?.value || '',
+                category: document.getElementById('category')?.value || '',
+                caption: document.getElementById('item-edit-gallery-caption')?.value || ''
+            });
+            if (res.alt) field.value = res.alt;
+        } catch (err) {
+            let message = err.message || String(err);
+            try { message = JSON.parse(message).error || message; } catch (_) { /* plain text */ }
+            Toastify({ text: `Could not draft a description: ${message}`, duration: 6000, backgroundColor: "#ef4444" }).showToast();
+        } finally {
+            btn.innerHTML = original;
+            btn.disabled = false;
+        }
     }
 
     function readRowModel(row) {
@@ -4604,6 +4685,7 @@
       const galleryList = Array.from(galleryRows).map(row => {
           const url = row.querySelector('.gallery-url').value.trim();
           const caption = row.querySelector('.gallery-caption').value.trim();
+          const alt = row.querySelector('.gallery-alt')?.value.trim() || '';
           const fitRaw = row.querySelector('.gallery-fit')?.value?.trim() || '';
           const poster = row.querySelector('.gallery-poster')?.value?.trim() || '';
           const thumbnail = row.querySelector('.gallery-thumbnail')?.value?.trim() || '';
@@ -4611,7 +4693,7 @@
           const model = readRowModel(row);
           let fit = null;
           try { fit = fitRaw ? JSON.parse(fitRaw) : null; } catch {}
-          const hasExtra = caption || fit || poster || thumbnail || hasAudio || model;
+          const hasExtra = caption || alt || fit || poster || thumbnail || hasAudio || model;
           if (hasExtra) {
               const obj = { url };
               if (model) {
@@ -4630,6 +4712,7 @@
                   if (model.matrix) obj.matrix = model.matrix;
               }
               if (caption) obj.caption = caption;
+              if (alt) obj.alt = alt;
               if (fit) obj.fit = fit;
               if (poster) obj.poster = poster;
               if (thumbnail) obj.thumbnail = thumbnail;
@@ -4718,6 +4801,9 @@
         site_url: document.getElementById('site_url').value.trim().replace(/\/+$/, ''),
         site_title: document.getElementById('site_title').value.trim(),
         site_description: document.getElementById('site_description').value.trim(),
+        person_name: document.getElementById('person_name').value.trim(),
+        person_role: document.getElementById('person_role').value.trim(),
+        ga_measurement_id: document.getElementById('ga_measurement_id').value.trim().toUpperCase(),
         resume_url: document.getElementById('resume_url').value.trim(),
         shop_url: document.getElementById('shop_url').value.trim(),
         hero_pixel_effect: document.getElementById('hero_pixel_effect').checked
@@ -4774,31 +4860,71 @@
     }
 
     // --- PUBLISH ---
-    function publish() {
+    // Saves whatever is being edited (project, settings, tasks, list order), then runs `next`.
+    function afterSavingEdits(next) {
       const run = () => {
         if (isDirty) {
             if(!document.getElementById('editor').classList.contains('hidden')) {
-                  saveCurrent(performPublish);
+                  saveCurrent(next);
             } else if(!document.getElementById('settingsForm').classList.contains('hidden')) {
                   saveSettings(async () => {
                       await flushListOrder();
-                      performPublish();
+                      next();
                   });
             } else if(!document.getElementById('tasksForm').classList.contains('hidden')) {
-                  saveCmsTasks(performPublish);
+                  saveCmsTasks(next);
             } else {
-                  flushListOrder().then(performPublish);
+                  flushListOrder().then(next);
             }
         } else if (listOrderDirty) {
-            flushListOrder().then(performPublish);
+            flushListOrder().then(next);
         } else {
-            performPublish();
+            next();
         }
       };
       const tasksForm = document.getElementById('tasksForm');
       if (tasksForm && !tasksForm.classList.contains('hidden')) flushCmsTasks().then(run);
       else run();
     }
+
+    function publish() {
+      afterSavingEdits(performPublish);
+    }
+
+    // Header "Preview" button: saves pending edits, builds the site locally
+    // (nothing is published or pushed) and shows it in a new tab.
+    function previewSite() {
+      // Open the tab now, inside the click, so the popup blocker allows it.
+      const tab = window.open('', '_blank');
+      if (tab) {
+        tab.document.write('<!DOCTYPE html><title>Building preview…</title><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#09090b;color:#a1a1aa;font-family:system-ui,sans-serif">Building preview…</body>');
+      }
+      afterSavingEdits(async () => {
+        const btn = document.getElementById('previewBtn');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<i class="ph ph-spinner animate-spin"></i> Building...';
+        btn.disabled = true;
+        try {
+          const res = await api.post('/preview-build');
+          (res.warnings || []).forEach((w) => Toastify({ text: `Preview warning: ${w}`, duration: 8000, backgroundColor: "#f59e0b" }).showToast());
+          const url = '/preview/?b=' + encodeURIComponent(res.buildId || Date.now());
+          if (tab && !tab.closed) tab.location.replace(url);
+          else window.open(url, '_blank');
+        } catch (err) {
+          if (tab && !tab.closed) tab.close();
+          onError(err);
+        } finally {
+          btn.innerHTML = originalText;
+          btn.disabled = false;
+        }
+      });
+    }
+
+    // Keeps the local server alive while this tab is open: it shuts itself down
+    // once the last CMS / preview tab is closed. EventSource reconnects on its own.
+    (function holdServerSession() {
+      try { window.__cmsSession = new EventSource('/api/session'); } catch (_) { /* older browser: server falls back to its startup timeout */ }
+    })();
 
     function cleanupMedia() {
       if (uploadQueue._running) {
@@ -4969,21 +5095,59 @@
           Toastify({ text: "Share cards could not be rendered — publishing without them.", duration: 5000, backgroundColor: "#f59e0b" }).showToast();
         }
 
-        // 2. Publish
-        loadingText.innerText = "Publishing Website...";
-        const res = await api.post('/publish');
+        // 2. Build, commit, push and wait for the live site. The server runs the
+        //    job; this polls it so the overlay can say what is happening.
+        loadingText.innerText = "Building the site...";
+        const started = await api.post('/deploy');
+        if (!started.started && !started.running) throw new Error('Publish could not be started');
+        let job = null;
+        for (;;) {
+          await new Promise((r) => setTimeout(r, 1000));
+          job = await api.get('/deploy/status');
+          if (job.message) loadingText.innerText = job.message;
+          if (job.done) break;
+        }
         finish();
-        if (!res.success) { onError(res.error || "Publish failed"); return; }
+        if (job.error) { onError(job.error); showPublishResult(job, cardResult); return; }
+        showPublishResult(job, cardResult);
+        Toastify({
+          text: job.dryRun ? "Dry run finished — nothing was pushed" : (job.live ? "Published — the site is live" : "Pushed to GitHub — going live shortly"),
+          duration: 4000,
+          backgroundColor: job.live ? "#10b981" : "#0ea5e9"
+        }).showToast();
+      } catch (err) {
+        finish();
+        onError(err);
+      }
+    }
 
-        document.getElementById('publishCode').value = res.html;
-        const share = res.share || {};
-        const summary = document.getElementById('publishShareSummary');
-        summary.textContent = `${share.pages ?? 0} project share page(s) written to share/` +
+    // Fills and opens the publish result dialog from a finished deploy job.
+    function showPublishResult(job, cardResult) {
+        const share = job.share || {};
+        document.getElementById('publishTitle').textContent = job.error ? 'Publish failed'
+          : job.dryRun ? 'Dry run finished' : job.live ? 'Website published' : 'Pushed to GitHub';
+        const statusLine = document.getElementById('publishStatusLine');
+        statusLine.textContent = job.error || job.message || '';
+        statusLine.className = 'text-sm ' + (job.error ? 'text-red-400' : 'text-zinc-400');
+        const liveLink = document.getElementById('publishLiveLink');
+        if (job.siteUrl && !job.error) {
+          liveLink.href = job.siteUrl + '/';
+          liveLink.classList.remove('hidden');
+        } else {
+          liveLink.classList.add('hidden');
+        }
+        const pages = job.projectPages || {};
+        document.getElementById('publishShareSummary').textContent = job.error ? '' :
+          `${pages.total ?? 0} project page(s)` +
+          (pages.written ? `, ${pages.written} updated` : '') +
           (cardResult && cardResult.written ? `, ${cardResult.written} preview card(s) rendered` : '') +
           (cardResult && cardResult.skipped ? `, ${cardResult.skipped} unchanged card(s) skipped` : '') +
           (share.removedPages ? `, ${share.removedPages} stale page(s) removed` : '') + '.';
+        (job.warnings || []).forEach((w) => Toastify({ text: `Publish warning: ${w}`, duration: 10000, backgroundColor: "#f59e0b" }).showToast());
+        document.getElementById('publishCode').value = (job.log || []).join('\n') +
+          (job.staged && job.staged.length ? '\n\nFiles that would be committed:\n' + job.staged.join('\n') : '');
         const cardBox = document.getElementById('publishShareCard');
-        if (share.siteCard) {
+        if (share.siteCard && !job.error) {
           document.getElementById('publishShareCardImg').src = '/' + share.siteCard + '?t=' + Date.now();
           document.getElementById('publishShareExample').textContent = `${share.siteUrl || ''}/projects/<slug>/`;
           cardBox.classList.remove('hidden');
@@ -4991,11 +5155,6 @@
           cardBox.classList.add('hidden');
         }
         document.getElementById('publishModal').classList.remove('hidden');
-        Toastify({ text: "Website Published!", duration: 3000, backgroundColor: "#10b981" }).showToast();
-      } catch (err) {
-        finish();
-        onError(err);
-      }
     }
 
     async function downloadSource() {
@@ -5721,7 +5880,7 @@
       </div>
 
       <p class="text-[10px] text-zinc-600 font-mono tabular-nums mt-6 text-center">
-        Portfolio CMS v2.8.4 Local
+        Portfolio CMS v2.9.0 Local
       </p>
     </div>
   </div>

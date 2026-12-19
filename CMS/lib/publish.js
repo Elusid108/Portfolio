@@ -5,10 +5,15 @@ const { ensureSlugs } = require('./slug');
 const share = require('./share');
 const pages = require('./pages');
 const { buildSite } = require('./build');
+const mediaHost = require('./mediaHost');
+const crypto = require('crypto');
 
 const PORTFOLIO_ROOT = path.join(__dirname, '..', '..');
 const TEMPLATE_PATH = path.join(__dirname, '..', 'template', 'Portfolio Template.html');
-const OUTPUT_PATH = path.join(PORTFOLIO_ROOT, 'index.html');
+// Preview builds go here (gitignored), so previewing never touches the published files.
+const PREVIEW_ROOT = path.join(__dirname, '..', '.preview');
+// Keeps the local server alive while a preview tab is open (see /api/session).
+const PREVIEW_SESSION_SCRIPT = '<script>try { new EventSource("/api/session"); } catch (_) {}</script>';
 // Shared three.js viewer used by both the admin UI and the published site.
 // Inlined at publish time so the viewer is ready as soon as a model opens.
 const MODEL_VIEWER_CORE_PATH = path.join(__dirname, '..', 'public', 'js', 'model-viewer-core.js');
@@ -16,6 +21,18 @@ const MODEL_VIEWER_CORE_PATH = path.join(__dirname, '..', 'public', 'js', 'model
 // Models with more parts than this ship their per-part colours as a sidecar JSON
 // next to the GLB instead of inside index.html (one model alone was ~370 KB).
 const INLINE_PARTS_LIMIT = 50;
+
+// Only what the homepage needs is embedded in index.html. Everything a project
+// page shows beyond its card lives in projects/<slug>/data.json and is fetched
+// when a visitor opens that project.
+const DETAIL_FIELDS = ['longDescription', 'specs', 'gallery', 'files', 'related', 'video', 'imageThumb', 'bannerFit'];
+
+function projectSummary(project) {
+  if (!project.slug) return project; // no page to fetch from: keep it whole
+  const out = { ...project, hasDetail: true };
+  for (const key of DETAIL_FIELDS) delete out[key];
+  return out;
+}
 
 // CMS-only fields that the site never reads.
 const CMS_ONLY_FIELDS = ['specsData', 'linkHeroImages', 'slugHistory', 'draft'];
@@ -123,7 +140,28 @@ function projectsForPublish(allProjects, sidecars = new Set()) {
   });
 }
 
-async function publish() {
+/**
+ * Builds the site.
+ *   publish()                  -> the real output at the repo root
+ *   publish({ preview: true }) -> the same site in CMS/.preview/, local media, no analytics
+ */
+// GA4 tag for every published page. Empty when no (valid) measurement ID is set.
+function analyticsSnippet(settings) {
+  const id = String(settings.ga_measurement_id || '').trim();
+  if (!/^G-[A-Z0-9]{4,20}$/.test(id)) return '';
+  return `<!-- Google Analytics (GA4) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=${id}"></script>
+    <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${id}');</script>`;
+}
+
+async function publish({ preview = false } = {}) {
+  const outRoot = preview ? PREVIEW_ROOT : PORTFOLIO_ROOT;
+  const OUTPUT_PATH = path.join(outRoot, 'index.html');
+  // Previews always use local media; a publish uses media-repo URLs once media repos are enabled.
+  const mediaUrl = preview ? mediaHost.localResolver() : mediaHost.publishResolver();
+  pages.setMediaResolver(mediaUrl);
+  fs.mkdirSync(outRoot, { recursive: true });
+
   // Every project gets a permanent URL slug the first time it is published.
   const allProjects = getProjects();
   if (ensureSlugs(allProjects)) writeJSON('projects.json', allProjects);
@@ -132,7 +170,7 @@ async function publish() {
   const projects = projectsForPublish(allProjects, sidecars);
   pruneSidecars(allProjects, sidecars);
   const settings = getSettings();
-  const exportData = { projects, settings };
+  const exportData = mediaHost.rewriteMedia({ projects, settings }, mediaUrl);
 
   if (!fs.existsSync(TEMPLATE_PATH)) {
     throw new Error('Portfolio Template.html not found in template/ directory');
@@ -143,11 +181,11 @@ async function publish() {
   const template = fs.readFileSync(TEMPLATE_PATH, 'utf-8');
   const pagesSource = fs.readFileSync(path.join(__dirname, 'pages.js'), 'utf-8');
   const projectHtml = projects.map(p => `${p.description || ''}${p.longDescription || ''}${p.specs || ''}`).join('\n');
-  const built = await buildSite(template, [pagesSource, projectHtml]);
+  const built = await buildSite(template, [pagesSource, projectHtml], outRoot, readModelViewerCore());
   let html = built.html;
 
   // "<" is escaped so rich text containing "</script>" or "<!--" can't end the data block.
-  const jsonString = JSON.stringify(exportData).replace(/</g, '\\u003c');
+  const jsonString = JSON.stringify({ ...exportData, projects: exportData.projects.map(projectSummary) }).replace(/</g, '\\u003c');
 
   if (html.includes('{{PORTFOLIO_DATA}}')) {
     html = html.replace('{{PORTFOLIO_DATA}}', () => jsonString);
@@ -155,9 +193,6 @@ async function publish() {
     html = html.replace('</body>', () => `<script>window.PORTFOLIO_DATA = ${jsonString};</script>\n</body>`);
   }
 
-  if (html.includes('{{MODEL_VIEWER_CORE}}')) {
-    html = html.replace('{{MODEL_VIEWER_CORE}}', () => readModelViewerCore());
-  }
 
   // Open Graph / Twitter tags for the site itself (share/cards/site.jpg is
   // rendered by the admin UI and uploaded just before publish).
@@ -165,28 +200,68 @@ async function publish() {
     html = html.replace('{{SITE_META}}', () => share.buildSiteMeta(settings));
   }
 
+  // Homepage as plain HTML + structured data, so the site is readable without
+  // JavaScript (search engines, AI agents). Analytics only on real publishes.
+  const analytics = preview ? '' : analyticsSnippet(settings);
+  html = html.replace('{{SITE_TITLE}}', () => share.escapeHtml(share.siteTitleTag(settings)));
+  html = html.replace('{{STRUCTURED_DATA}}', () => pages.homeJsonLd(projects, settings));
+  html = html.replace('{{ANALYTICS}}', () => analytics);
+  html = html.replace('{{STATIC_HOME}}', () => pages.homeStaticHtml(projects, settings));
+
+  // Identifies this exact build; the deploy step polls the live site for it.
+  const detailJson = exportData.projects.filter((p) => p.slug).map((p) => [p.slug, JSON.stringify(p)]);
+  const buildId = crypto.createHash('sha1').update(html).update(JSON.stringify(detailJson)).digest('hex').slice(0, 12);
+  html = html.replace('{{BUILD_ID}}', () => buildId);
+  if (preview) {
+    const at = html.lastIndexOf('</body>');
+    if (at !== -1) html = `${html.slice(0, at)}${PREVIEW_SESSION_SCRIPT}\n${html.slice(at)}`;
+  }
+
   fs.writeFileSync(OUTPUT_PATH, html, 'utf-8');
+  fs.writeFileSync(path.join(outRoot, 'version.json'), JSON.stringify({ buildId }) + '\n', 'utf-8');
 
   // Static project pages, legacy share/<id> forwards, sitemap/robots/404, favicons.
   let projectPages = { written: 0, removed: 0, total: 0 };
   let sharePages = { written: 0, removed: 0 };
   let prunedCards = 0;
+  // The project pages and sitemap are what search engines and shared links open,
+  // so a failure there fails the publish instead of leaving stale pages behind.
   try {
-    projectPages = pages.writeProjectPages(projects, settings, { cssPath: built.cssPath });
-    pages.writeSeoFiles(projects, settings);
-    await pages.writeFavicons();
+    projectPages = pages.writeProjectPages(projects, settings, {
+      cssPath: built.cssPath, outRoot, mediaUrl, bodyEnd: preview ? PREVIEW_SESSION_SCRIPT : '', headEnd: analytics
+    });
+    pages.writeSeoFiles(projects, settings, { outRoot });
+    for (const [slug, json] of detailJson) {
+      pages.writeIfChanged(path.join(outRoot, 'projects', slug, 'data.json'), json);
+    }
   } catch (err) {
-    console.error('[pages] failed to write project pages:', err.message);
+    console.error('[pages] failed to write project pages:', err);
+    throw new Error(`index.html was written, but the project pages or sitemap were not: ${err.message}`);
+  }
+  // Favicons and legacy share forwards are secondary: report, don't fail.
+  const warnings = [];
+  try {
+    await pages.writeFavicons({ outRoot });
+  } catch (err) {
+    console.error('[pages] failed to write favicons:', err.message);
+    warnings.push(`Favicons were not updated: ${err.message}`);
   }
   try {
-    sharePages = share.writeProjectPages(projects, settings);
-    prunedCards = share.pruneCards(projects);
+    // Legacy share/<id> forwards only matter on the live site.
+    if (!preview) {
+      sharePages = share.writeProjectPages(projects, settings);
+      prunedCards = share.pruneCards(projects);
+    }
   } catch (err) {
     console.error('[share] failed to write share pages:', err.message);
+    warnings.push(`Share forwarding pages were not updated: ${err.message}`);
   }
 
   return {
     success: true,
+    preview,
+    buildId,
+    warnings,
     outputPath: OUTPUT_PATH,
     html,
     bytes: Buffer.byteLength(html),
@@ -202,4 +277,4 @@ async function publish() {
   };
 }
 
-module.exports = { publish };
+module.exports = { publish, PREVIEW_ROOT };

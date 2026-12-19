@@ -4,16 +4,88 @@ const { trackSlugChange } = require('./slug');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 
+const BACKUP_DIR = path.join(DATA_DIR, 'backups');
+const BACKUPS_PER_FILE = 20;
+
+// Backups of <name>.json are <name>.<timestamp>.json, so they sort oldest-first by name.
+function backupsFor(filename) {
+  if (!fs.existsSync(BACKUP_DIR)) return [];
+  const base = path.basename(filename, '.json');
+  const re = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.\\d{8}T\\d{9}\\.json$`);
+  return fs.readdirSync(BACKUP_DIR).filter((f) => re.test(f)).sort();
+}
+
 function readJSON(filename) {
   const filePath = path.join(DATA_DIR, filename);
   if (!fs.existsSync(filePath)) return filename === 'projects.json' ? [] : {};
-  return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+  try {
+    return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+  } catch (err) {
+    // A damaged file (interrupted write, sync conflict) must never reach the
+    // editor as "no projects": restore the newest backup that still parses.
+    const backups = backupsFor(filename).reverse();
+    for (const name of backups) {
+      try {
+        const restored = JSON.parse(fs.readFileSync(path.join(BACKUP_DIR, name), 'utf-8'));
+        console.error(`[data] ${filename} is unreadable (${err.message}). Restored from backups/${name}.`);
+        try { fs.copyFileSync(filePath, path.join(BACKUP_DIR, `${path.basename(filename, '.json')}.damaged-${Date.now()}.txt`)); } catch (_) { /* keep going */ }
+        fs.copyFileSync(path.join(BACKUP_DIR, name), filePath);
+        return restored;
+      } catch (_) { /* try the next older backup */ }
+    }
+    throw new Error(`${filename} is unreadable and no usable backup exists: ${err.message}`);
+  }
 }
 
+function backupStamp(offsetMs = 0) {
+  return new Date(Date.now() + offsetMs).toISOString().replace(/[-:.Z]/g, '').replace(/^(\d{8})T(\d{9}).*$/, '$1T$2');
+}
+
+// Writes go to a temp file that is then renamed over the target, so a crash or a
+// sync lock mid-write leaves the previous file intact. The previous contents are
+// kept in data/backups/ (newest BACKUPS_PER_FILE per file).
 function writeJSON(filename, data) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const filePath = path.join(DATA_DIR, filename);
-  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
+  const json = JSON.stringify(data, null, 2);
+
+  let previous = null;
+  if (fs.existsSync(filePath)) {
+    try { previous = fs.readFileSync(filePath, 'utf-8'); } catch (_) { /* unreadable: nothing to keep */ }
+    if (previous === json) return;
+  }
+  // Keep a copy of every version written (and, the first time, of the file as it
+  // was found), so the newest backup always equals the live file.
+  try {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const base = path.basename(filename, '.json');
+    if (previous && backupsFor(filename).length === 0) {
+      fs.writeFileSync(path.join(BACKUP_DIR, `${base}.${backupStamp(-1)}.json`), previous, 'utf-8');
+    }
+    fs.writeFileSync(path.join(BACKUP_DIR, `${base}.${backupStamp()}.json`), json, 'utf-8');
+    const old = backupsFor(filename);
+    for (const name of old.slice(0, Math.max(0, old.length - BACKUPS_PER_FILE))) {
+      try { fs.unlinkSync(path.join(BACKUP_DIR, name)); } catch (_) { /* ignore */ }
+    }
+  } catch (err) {
+    console.warn(`[data] could not back up ${filename}: ${err.message}`);
+  }
+
+  const tmpPath = `${filePath}.tmp`;
+  fs.writeFileSync(tmpPath, json, 'utf-8');
+  let lastErr = null;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      fs.renameSync(tmpPath, filePath);
+      return;
+    } catch (err) {
+      // EPERM/EBUSY: another program (sync client, antivirus) has the file open for a moment.
+      lastErr = err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60 * (attempt + 1));
+    }
+  }
+  try { fs.unlinkSync(tmpPath); } catch (_) { /* ignore */ }
+  throw new Error(`Could not save ${filename}: ${lastErr.message}`);
 }
 
 function normalizeOrder(projects) {
@@ -156,6 +228,8 @@ function saveProject(project) {
   if (!project.timestamp) {
     project.timestamp = new Date().toISOString();
   }
+  // Last edit, used for <lastmod> in the sitemap and dateModified in structured data.
+  project.updatedAt = new Date().toISOString();
 
   if (!project.id) {
     project.id = Math.floor(Math.random() * 10000);
@@ -318,4 +392,4 @@ function saveTasks(payload) {
   return { success: true, tasks };
 }
 
-module.exports = { getProjects, getSettings, saveProject, deleteProject, saveSettings, reorderProjects, writeJSON, getTasks, saveTasks };
+module.exports = { readJSON, getProjects, getSettings, saveProject, deleteProject, saveSettings, reorderProjects, writeJSON, getTasks, saveTasks };
