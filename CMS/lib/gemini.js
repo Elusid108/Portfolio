@@ -340,6 +340,60 @@ async function callGemini({ apiKey, modelId, systemInstruction, userPrompt, temp
   return text;
 }
 
+// One-sentence description of a gallery image (alt text). Sends the image itself,
+// so the description says what is actually in the frame.
+async function draftAlt(body, mediaRoot) {
+  const apiKey = String(body.apiKey || '').trim();
+  if (!apiKey) { const err = new Error('API key is required'); err.status = 400; throw err; }
+  const fs = require('fs');
+  const path = require('path');
+  const rel = String(body.image || '').replace(/^\/+/, '');
+  const abs = path.resolve(mediaRoot, ...rel.split('/'));
+  const inside = path.relative(mediaRoot, abs);
+  if (!/^media\//.test(rel) || inside.startsWith('..') || path.isAbsolute(inside) || !fs.existsSync(abs)) {
+    const err = new Error('This item has no local image to describe'); err.status = 400; throw err;
+  }
+  const ext = path.extname(abs).toLowerCase();
+  const mime = { '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png' }[ext];
+  if (!mime) { const err = new Error('Only image files can be described'); err.status = 400; throw err; }
+  // Keep the request small: a 1024px JPEG is plenty to describe a photo.
+  const sharp = require('sharp');
+  const image = await sharp(abs).rotate().resize(1024, 1024, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer();
+
+  const model = sanitizeModelId(body.modelId);
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const prompt = [
+    'Write alt text for this photo from a portfolio project page.',
+    `Project: ${String(body.title || '').slice(0, 200)} (${String(body.category || '').slice(0, 60)}).`,
+    body.caption ? `Existing caption: ${String(body.caption).slice(0, 300)}` : '',
+    'Describe what is visibly in the frame in one plain sentence of at most 25 words.',
+    'Name the object or installation, its materials, lighting and setting when visible.',
+    'Do not start with "Image of" or "Photo of". No marketing language. No guesses about things that are not visible.',
+    'Reply with JSON: {"alt": "..."}'
+  ].filter(Boolean).join('\n');
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: image.toString('base64') } }, { text: prompt }] }],
+      generationConfig: { temperature: 0.2, responseMimeType: 'application/json' }
+    })
+  });
+  let data;
+  try { data = await response.json(); } catch { const err = new Error(`Gemini returned a non-JSON response (HTTP ${response.status})`); err.status = 502; throw err; }
+  if (!response.ok || data.error) {
+    const err = new Error(data.error?.message || `Gemini HTTP ${response.status}`);
+    err.status = response.status >= 400 && response.status < 500 ? 400 : 502;
+    throw err;
+  }
+  const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+  let alt = '';
+  try { alt = String(JSON.parse(stripFences(text)).alt || ''); } catch { alt = text; }
+  alt = alt.replace(/\s+/g, ' ').trim();
+  if (!alt) { const err = new Error('No description returned from Gemini'); err.status = 502; throw err; }
+  return { alt };
+}
+
 async function runTask(body) {
   const task = String(body.task || '').trim();
   if (!TASKS.has(task)) {
@@ -367,4 +421,4 @@ async function runTask(body) {
   return parseJsonOutput(raw, task);
 }
 
-module.exports = { runTask };
+module.exports = { runTask, draftAlt };

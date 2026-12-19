@@ -2,3 +2,7 @@ node_modules/
 .uploads/
 media/_trash/
 prompts/sputnik.txt
+logs/
+data/backups/
+data/*.tmp
+.preview/

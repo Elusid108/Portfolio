@@ -1,4 +1,29 @@
+// --- Log file -----------------------------------------------------------------
+// launch.bat starts the server with no visible window, so everything written to
+// the console also goes to CMS/logs/cms.log (the previous run is kept as cms.prev.log).
+(function teeConsoleToFile() {
+  const fs = require('fs');
+  const path = require('path');
+  try {
+    const dir = path.join(__dirname, 'logs');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'cms.log');
+    if (fs.existsSync(file)) fs.renameSync(file, path.join(dir, 'cms.prev.log'));
+    const util = require('util');
+    for (const level of ['log', 'info', 'warn', 'error']) {
+      const original = console[level].bind(console);
+      console[level] = (...args) => {
+        original(...args);
+        try {
+          fs.appendFileSync(file, `${new Date().toISOString()} [${level}] ${util.format(...args)}\n`);
+        } catch (_) { /* logging must never break the server */ }
+      };
+    }
+  } catch (_) { /* no log file: keep running with console only */ }
+})();
+
 const express = require('express');
+const { exec, execFile } = require('child_process');
 const multer = require('multer');
 const path = require('path');
 const os = require('os');
@@ -8,8 +33,9 @@ const media = require('./lib/media');
 const video = require('./lib/video');
 const disk = require('./lib/disk');
 const gemini = require('./lib/gemini');
-const { publish } = require('./lib/publish');
+const { publish, PREVIEW_ROOT } = require('./lib/publish');
 const share = require('./lib/share');
+const deploy = require('./lib/deploy');
 
 // SSE connections for video progress: jobId -> res
 const sseClients = new Map();
@@ -17,6 +43,8 @@ const sseClients = new Map();
 const app = express();
 const PORT = process.env.PORT || 3000;
 const PORTFOLIO_ROOT = path.join(__dirname, '..');
+// CMS_KEEP_ALIVE=1 (dev / automated previews): don't open a browser, never auto-exit.
+const KEEP_ALIVE = process.env.CMS_KEEP_ALIVE === '1' || process.argv.includes('--keep-alive');
 
 // Use OS temp directory for multer uploads so OneDrive never locks them.
 const UPLOAD_TEMP_DIR = path.join(os.tmpdir(), 'portfolio-cms-uploads');
@@ -66,6 +94,67 @@ app.use('/api', (req, res, next) => {
   res.status(403).json({ error: 'Cross-site request blocked' });
 });
 
+// --- Lifecycle: the server lives exactly as long as a CMS tab is open ----------
+// Every admin / preview tab holds one /api/session stream open. When the last one
+// closes the server waits a moment (a reload reconnects), lets running work finish
+// (uploads, video encodes, publish), then exits.
+const SESSION_GRACE_MS = 10 * 1000;
+const NO_SESSION_STARTUP_MS = 2 * 60 * 1000;
+const sessions = new Set();
+let busyRequests = 0;
+let everConnected = false;
+let exitTimer = null;
+
+function shutdown(reason) {
+  console.log(`[lifecycle] ${reason} — shutting down.`);
+  for (const res of sseClients.values()) { try { res.end(); } catch (_) { /* ignore */ } }
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 3000).unref();
+}
+
+function scheduleExitCheck(delay) {
+  if (KEEP_ALIVE) return;
+  clearTimeout(exitTimer);
+  exitTimer = setTimeout(() => {
+    if (sessions.size > 0) return;
+    if (busyRequests > 0 || deploy.isRunning()) return scheduleExitCheck(1000); // let the encode / upload / publish finish
+    shutdown(everConnected ? 'Last CMS tab closed' : 'No CMS tab connected after launch');
+  }, delay);
+}
+
+// In-flight writes. Counted until the handler answers, not until the socket
+// closes, so work continues to completion after its tab is gone.
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  busyRequests++;
+  let counted = true;
+  const done = () => { if (counted) { counted = false; busyRequests--; } };
+  const end = res.end;
+  res.end = function (...args) { done(); return end.apply(this, args); };
+  next();
+});
+
+app.get('/api/health', (req, res) => {
+  res.json({ app: 'portfolio-cms', sessions: sessions.size, busy: busyRequests, keepAlive: KEEP_ALIVE });
+});
+
+app.get('/api/session', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders();
+  res.write('data: {"ready":true}\n\n');
+  const ping = setInterval(() => res.write(': ping\n\n'), 25000);
+  sessions.add(res);
+  everConnected = true;
+  clearTimeout(exitTimer);
+  req.on('close', () => {
+    clearInterval(ping);
+    sessions.delete(res);
+    if (sessions.size === 0) scheduleExitCheck(SESSION_GRACE_MS);
+  });
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/media', express.static(path.join(PORTFOLIO_ROOT, 'media')));
 app.use('/share', express.static(path.join(PORTFOLIO_ROOT, 'share'), { extensions: ['html'] }));
@@ -78,12 +167,21 @@ for (const file of ['favicon.svg', 'favicon-32.png', 'apple-touch-icon.png', 'ro
 // OpenCascade WASM (STEP tessellation) — served to the admin UI for in-browser model conversion
 app.use('/vendor/occt', express.static(path.join(__dirname, 'node_modules', 'occt-import-js', 'dist')));
 
+// Local preview: the site built by POST /api/preview-build into CMS/.preview/
+// (current saved edits, local media, no analytics). Nothing here is published.
+app.use('/preview/media', express.static(path.join(PORTFOLIO_ROOT, 'media')));
+app.use('/preview/share', express.static(path.join(PORTFOLIO_ROOT, 'share'), { extensions: ['html'] }));
+app.use('/preview', express.static(PREVIEW_ROOT, { extensions: ['html'] }));
 app.get('/preview', (req, res) => {
-  const indexPath = path.join(PORTFOLIO_ROOT, 'index.html');
-  if (fs.existsSync(indexPath)) {
-    res.sendFile(indexPath);
-  } else {
-    res.status(404).send('No published site yet. Click Publish first.');
+  res.status(404).send('No preview has been built yet. Click Preview in the CMS header.');
+});
+
+app.post('/api/preview-build', async (req, res) => {
+  try {
+    const result = await publish({ preview: true });
+    res.json({ success: true, buildId: result.buildId, warnings: result.warnings, projectPages: result.projectPages });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -195,6 +293,14 @@ app.post('/api/gemini', async (req, res) => {
   } catch (err) {
     const status = err.status || 500;
     res.status(status).json({ error: err.message });
+  }
+});
+
+app.post('/api/gemini/alt', async (req, res) => {
+  try {
+    res.json(await gemini.draftAlt(req.body || {}, PORTFOLIO_ROOT));
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
@@ -409,6 +515,16 @@ app.post('/api/publish', async (req, res) => {
   }
 });
 
+// One-click publish: build, commit, push, wait for the live site (lib/deploy.js).
+// Starts the job and returns; the UI polls /api/deploy/status.
+app.post('/api/deploy', (req, res) => {
+  res.json(deploy.start());
+});
+
+app.get('/api/deploy/status', (req, res) => {
+  res.json(deploy.status());
+});
+
 // Generate thumbnails for existing projects that lack them
 app.post('/api/media/generate-thumbnails', async (req, res) => {
   try {
@@ -521,8 +637,7 @@ app.post('/api/media/generate-thumbnails', async (req, res) => {
       }
     }
 
-    const projectsPath = path.join(__dirname, 'data', 'projects.json');
-    fs.writeFileSync(projectsPath, JSON.stringify(projects, null, 2), 'utf-8');
+    data.writeJSON('projects.json', projects);
 
     res.json({ success: true, generated, skipped });
   } catch (err) {
@@ -530,17 +645,51 @@ app.post('/api/media/generate-thumbnails', async (req, res) => {
   }
 });
 
+const CMS_URL = `http://localhost:${PORT}`;
+
+function openBrowser() {
+  if (KEEP_ALIVE || process.env.CMS_NO_OPEN === '1') return;
+  const cmd = process.platform === 'win32' ? `start "" "${CMS_URL}"`
+    : process.platform === 'darwin' ? `open "${CMS_URL}"` : `xdg-open "${CMS_URL}"`;
+  exec(cmd, (err) => { if (err) console.error('[launch] could not open the browser:', err.message); });
+}
+
+// With no console window, a startup failure would otherwise be silent.
+function notifyUser(message) {
+  console.error(message);
+  if (KEEP_ALIVE || process.platform !== 'win32') return;
+  const text = String(message).replace(/'/g, "''");
+  execFile('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command',
+    `Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show('${text}', 'Portfolio CMS') | Out-Null`], () => {});
+}
+
 const server = app.listen(PORT, HOST, () => {
-  console.log(`\n  Portfolio CMS running at http://localhost:${PORT}`);
-  console.log(`  Preview:  http://localhost:${PORT}/preview\n`);
+  console.log(`\n  Portfolio CMS running at ${CMS_URL}`);
+  console.log(`  Preview:  ${CMS_URL}/preview\n`);
+  openBrowser();
+  scheduleExitCheck(NO_SESSION_STARTUP_MS);
 });
 
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error(`\n  ERROR: Port ${PORT} is already in use by another server.`);
-    console.error(`  Close all CMS windows (or run launch.bat again) and retry.\n`);
-  } else {
-    console.error(err);
+server.on('error', async (err) => {
+  if (err.code !== 'EADDRINUSE') {
+    notifyUser(`Portfolio CMS could not start: ${err.message}`);
+    return setTimeout(() => process.exit(1), 200);
   }
-  process.exit(1);
+  // Already running? Then this launch just brings the CMS up in the browser.
+  let running = false;
+  try {
+    const res = await fetch(`http://127.0.0.1:${PORT}/api/health`, { signal: AbortSignal.timeout(2000) });
+    running = res.ok && (await res.json()).app === 'portfolio-cms';
+  } catch (_) { /* not ours, or not answering */ }
+  if (running) {
+    console.log('[launch] CMS is already running — opening it.');
+    openBrowser();
+    return setTimeout(() => process.exit(0), 500);
+  }
+  notifyUser(`Portfolio CMS could not start: port ${PORT} is in use by another program. Close it (or an older CMS window) and launch again.`);
+  setTimeout(() => process.exit(1), 5000);
+});
+
+process.on('unhandledRejection', (err) => {
+  console.error('[server] unhandled rejection:', err);
 });

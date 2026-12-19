@@ -1,10 +1,5 @@
 @echo off
-title Portfolio CMS
-cd /d "%~dp0"
-echo Stopping any existing CMS server...
-for /f "tokens=5" %%a in ('netstat -ano ^| findstr :3000 ^| findstr LISTENING') do taskkill /F /PID %%a >nul 2>&1
-echo Starting Portfolio CMS...
-echo.
-start http://localhost:3000
-node server.js
-pause
+rem Starts the CMS with no console window. The server opens the browser itself
+rem and shuts down on its own once the last CMS tab is closed.
+rem Output goes to CMS\logs\cms.log.
+powershell -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath 'node' -ArgumentList 'server.js' -WorkingDirectory '%~dp0.' -WindowStyle Hidden"

@@ -31,9 +31,10 @@ jobs:
       - name: Assemble site output
         run: |
           mkdir _site
-          for f in index.html 404.html robots.txt sitemap.xml CNAME .nojekyll favicon.svg favicon-32.png apple-touch-icon.png; do
+          for f in index.html 404.html robots.txt sitemap.xml llms.txt llms-full.txt version.json CNAME .nojekyll favicon.svg favicon-32.png apple-touch-icon.png; do
             [ -e "$f" ] && cp "$f" _site/
           done
+          # media/ is absent once media has moved to the portfolio-media-N repos.
           for d in assets projects share media; do
             [ -d "$d" ] && cp -r "$d" _site/
           done

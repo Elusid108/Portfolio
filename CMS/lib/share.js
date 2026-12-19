@@ -44,15 +44,21 @@ const HERO_CATEGORIES = [
 const DEFAULTS = {
   site_url: 'https://chrismoore.me',
   site_title: 'Chris Moore Designs',
-  site_description: 'Creative Technologist & Systems Integrator'
+  site_description: 'Creative Technologist & Systems Integrator',
+  person_name: 'Chris Moore'
 };
 
 function siteConfig(settings = {}) {
   const url = String(settings.site_url || DEFAULTS.site_url).trim().replace(/\/+$/, '');
+  const description = String(settings.site_description || DEFAULTS.site_description).trim();
   return {
     url: /^https?:\/\//i.test(url) ? url : `https://${url}`,
     title: String(settings.site_title || DEFAULTS.site_title).trim(),
-    description: String(settings.site_description || DEFAULTS.site_description).trim()
+    description,
+    // Who the site is about, for search engines and AI agents (Person structured data).
+    person: String(settings.person_name || DEFAULTS.person_name).trim(),
+    // "Creative Technologist & Systems Integrator — lighting design, ..." -> the part before the dash.
+    role: String(settings.person_role || description.split(/\s+[—–-]\s+/)[0]).trim()
   };
 }
 
@@ -280,13 +286,19 @@ function metaBlock({ url, title, description, image, imageAlt, type = 'website',
   return lines.join('\n    ');
 }
 
+// <title> of the homepage: brand plus what Chris does, which is what search results show.
+function siteTitleTag(settings) {
+  const site = siteConfig(settings);
+  return site.role && !site.title.includes(site.role) ? `${site.title} | ${site.role}` : site.title;
+}
+
 // Site-wide tags injected into index.html at {{SITE_META}}.
 function buildSiteMeta(settings) {
   const site = siteConfig(settings);
   const image = cardExists('site') ? `${site.url}/${cardWebPath('site')}` : '';
   return metaBlock({
     url: `${site.url}/`,
-    title: `${site.title} | Portfolio`,
+    title: siteTitleTag(settings),
     description: site.description,
     image,
     imageAlt: `${site.title} portfolio`,
@@ -425,6 +437,7 @@ module.exports = {
   siteConfig,
   stripHtml,
   buildSiteMeta,
+  siteTitleTag,
   writeProjectPages,
   pruneCards,
   writeCards,

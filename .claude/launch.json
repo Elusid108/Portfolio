@@ -4,7 +4,7 @@
     {
       "name": "cms",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["CMS/server.js"],
+      "runtimeArgs": ["CMS/server.js", "--keep-alive"],
       "port": 3000
     }
   ]
