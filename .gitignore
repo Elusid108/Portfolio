@@ -8,3 +8,6 @@ CMS/public/_*.png
 
 # Local git data of the media repos (see CMS/lib/deploy.js)
 .media-repos/
+
+# Media lives in the portfolio-media-N repos (see CMS/data/media-shards.json)
+media/

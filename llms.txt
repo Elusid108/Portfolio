@@ -1,0 +1,112 @@
+# Chris Moore Designs
+
+> Chris Moore — Creative Technologist & Systems Integrator — lighting design, art installations, electronics, apps, fabrication, and systems integration.
+
+I'm a multidisciplinary technologist and designer currently building a new career in robotics, with a hands-on background in lighting design, rapid prototyping, and interactive systems. My work blends physical fabrication and digital tools, designing lighting installations, building custom electronics, developing apps, and using 3D printing to move quickly from idea to functional object. I'm most at home in the space where creative intent meets technical execution. I focus on making systems that are practical, resilient, and thoughtfully designed. That means understanding circuitry and power, iterating hardware through real-world use, and building software that supports the experience without unnecessary complexity. I'm drawn to robotics because it demands the same mindset I've used for years, working with constraints, debugging in the physical world, and designing for safety, feedback, and reliability. I bring a builder's perspective, strong intuition for how things fail, and a deep respect for craftsmanship.
+
+Skills:
+
+- Hardware & Electronics: Power Distribution, AC/DC Load Calc, Through-Hole Soldering, Wire-to-Board Soldering, SMD Soldering, ESP32, Embedded Systems, Repair
+- Lighting & Show Control: Resolume Arena, Madrix, ELM, MA, Roadhog 4, ETC, ChamSys, Capture, Lighting Design, Pixel Mapping, Video Mapping, WLED
+- Software & Automation: React, JavaScript, TypeScript, Node.js, REST APIs, LLM Integration, Google Drive API, Vite
+- Fabrication & R&D: FDM 3D Printing, 3D Scanning, SolidWorks, Custom Fabrication, Assembly Design, Rapid Prototyping, Hand tools, Power tools, Blender, Reflow, LED Video
+- Systems Integration: DMX, ArtNet, sACN, OSC, MIDI, TCP/IP, SPI, Show Cockpit, OSCpilot, NDI
+
+Each project below links to a plain-Markdown version of its page. The same pages exist as HTML at the URL without "index.md". Everything in one file: https://chrismoore.me/llms-full.txt
+
+## Lighting (Lighting Design)
+
+- [Immersive Dance Lighting Rig](https://chrismoore.me/projects/immersive-dance-lighting-rig/index.md): I packed two hundred fixtures into the ceiling, but running them at full brightness emptied the dance floor.
+- [Blackout Ceiling Tubes](https://chrismoore.me/projects/blackout-ceiling-tubes/index.md): The lowest point of an HVAC duct set the height of the whole rig. Black diffusion on black paint keeps it invisible until dinner service.
+- [Inflatable Tubes](https://chrismoore.me/projects/inflatable-tubes/index.md): Crawling inside an inflated three-foot cylinder on a concrete floor is a disorienting way to wire pixels.
+- [Club Lexi](https://chrismoore.me/projects/club-lexi/index.md): Ten-foot basement ceiling, 64 fixtures, no truss. Then I handed the DJs live control and watched them find every weak point.
+- [Glow Lounge](https://chrismoore.me/projects/glow-lounge/index.md): Three UV panels painted by a member who had passed were not coming down. The rig went around them, aimed at a mirrored torso.
+- [Tracks Discotheque](https://chrismoore.me/projects/tracks-discotheque/index.md): Twenty-six vintage scanners surrounding the crowd, kept alive by cannibalizing dead units in the basement shop.
+- [Curved Liquor Bottle Display](https://chrismoore.me/projects/curved-liquor-bottle-display/index.md): I printed 96 louvered tracks with tolerances so tight a solder joint would prevent assembly.
+- [Pyramid Steps](https://chrismoore.me/projects/pyramid-steps/index.md): Fixing the voltage drop meant sitting on a twelve-foot ledge over the tile with a battery-powered soldering iron.
+- [Immersive Lighting Layer](https://chrismoore.me/projects/immersive-lighting-layer/index.md): Individually a 4-degree RGBW beam is nothing. One hundred forty-four of them in haze is the lighting layer.
+- [Mezzanine Bar](https://chrismoore.me/projects/mezzanine-bar/index.md): The bottle shelves turned out to be wood blocks with sheet metal on top. Twenty-three extrusions, and gaps I had to fake in the patch.
+- [Bar Backsplash](https://chrismoore.me/projects/bar-backsplash/index.md): A ratchet strap anchored to the patio fence, a deadblow, and four hours of hammering a trapped LED track sideways.
+- [Architectural Lighting](https://chrismoore.me/projects/architectural-lighting/index.md): I washed the light-colored walls and made the electricians come back to fix their jumped circuits.
+- [Alabaster Bar Top](https://chrismoore.me/projects/alabaster-bar-top/index.md): Six hours each morning to lift the stone, wire new pixels, and seal it back down before the bartenders arrived.
+- [Bar Kicker](https://chrismoore.me/projects/bar-kicker/index.md): Two inches of clearance behind a steel rail. The 25-pound panels came up with my toe.
+- [Remote Fill Fog Jets](https://chrismoore.me/projects/remote-fill-fog-jets/index.md): Fifty-five gallons of fluid pumped into the ceiling to fake a cryo blast. It worked. The poles got slick.
+- [The Basement](https://chrismoore.me/projects/the-basement/index.md): I really don't like looking straight at a light source. Sixty-two slats, four inches under bare concrete, every strand aimed up.
+- [MIRUS](https://chrismoore.me/projects/mirus/index.md): Blasting saturated light against white walls washes out the art, but the paintings were psychedelic anyway.
+
+## Art (Sculpture & Form)
+
+- [Emmy Stand](https://chrismoore.me/projects/emmy-stand/index.md): A coworker won an Emmy. He got a desktop ballet rig: six boom towers, recessed washers, and a gold finish that threw every source back at me.
+- [Pyramid](https://chrismoore.me/projects/pyramid/index.md): I trapped a pixel matrix inside a sealed 3D print and accidentally mushed the melting plastic with my thumb.
+- [Celtic Owl](https://chrismoore.me/projects/celtic-owl/index.md): My workstation crashes on any grid bigger than 16x16. Cutting 256 cells out of Celtic knotwork sat exactly at that limit.
+- [Pixel Rocks](https://chrismoore.me/projects/pixel-rocks/index.md): The director wanted hand-held props that looked sharp enough to stone someone, but glowed from the inside.
+- [Clay Face](https://chrismoore.me/projects/clay-face/index.md): First thing I'd sculpted since grade school. Kept simple enough for the scanner to see it and a 16x16 grid to divide it.
+- [Plane Warp](https://chrismoore.me/projects/plane-warp/index.md): Trapped heat destroyed the first print, so I lined the cells to bounce the light instead of forcing it.
+- [Scream-Face](https://chrismoore.me/projects/scream-face/index.md): The face dives deep into a flat surface, dragging the plastic toward the diodes. Ten extra millimeters of frame fixed it.
+- [Bubblescape](https://chrismoore.me/projects/bubblescape/index.md): Fused spheres, and not one overhang anywhere. An overhang makes a pocket the matrix underneath can never reach.
+- [Face](https://chrismoore.me/projects/face/index.md): Shelved for a year. My printers could not hold a surface smooth enough for a face to read, so I waited for one that could.
+- [Clay Tree](https://chrismoore.me/projects/clay-tree/index.md): I still can't tell you what it is. A tree is the closest word. I sculpted it knowing 256 LEDs were going inside.
+- [Mini Pyramid](https://chrismoore.me/projects/mini-pyramid/index.md): Sixty-four LEDs, an ESP32, and a QR code on the bottom. Every time I plugged in a cable, the USB-C port retreated into the case.
+- [Mini Heart](https://chrismoore.me/projects/mini-heart/index.md): Even at this size, the LEDs generate enough heat to melt the plastic if the current runs wide open.
+- [Circles Corner](https://chrismoore.me/projects/circles-corner/index.md): One diagonal cut across every cell. The simplest mask in the series, repeated 256 times.
+- [Negative "X"](https://chrismoore.me/projects/negative-x/index.md): Blocking each cell's center turns 256 pixels into 1,024 converging arrows. It also still catches the print head.
+- [Seed of Life](https://chrismoore.me/projects/seed-of-life/index.md): The proof of concept for a sub-series. The corners curled, the grid went soft, and it still hung at Glow Lounge for months.
+- [Dot Matrix](https://chrismoore.me/projects/dot-matrix/index.md): Temple SF's old dot-matrix rig went in a dumpster to make room for mine. This is that look, rebuilt at 16x16.
+- [Zig-Zag](https://chrismoore.me/projects/zig-zag/index.md): Every other panel keeps its shape inside one cell. This pattern runs across all 256.
+- [X](https://chrismoore.me/projects/x/index.md): The first time I put a 3D printer and an LED matrix in the same object. Flat white face, hidden mask, nothing outside to give it away.
+- [Inverted Triangles](https://chrismoore.me/projects/inverted-triangles/index.md): By this one the technique was muscle memory. Designed, printed, and wired in a single day.
+
+## Fixtures (Custom Fixtures)
+
+- [The Orb](https://chrismoore.me/projects/the-orb/index.md): The installer walked off and left an eight-foot aluminum sphere in halves. Power had to come 35 feet down the hoist.
+- [Pixel Louver Lights](https://chrismoore.me/projects/pixel-louver-lights/index.md): Nobody sells a corner LED channel with louvers in it, so I modeled one and printed enough for 48 cubbies. They were supposed to stay dry.
+- [WiFi VIP Tables](https://chrismoore.me/projects/wifi-vip-tables/index.md): Thirty-two rotting tables, salvaged for their acrylic. The electronics live in soup containers from the kitchen.
+- [LVL](https://chrismoore.me/projects/lvl/index.md): Floor channels set on wood inserts. Months of spilled drinks swelled them until the diffusion caved in. The tape was worth saving.
+- [Bar Tubes](https://chrismoore.me/projects/bar-tubes/index.md): 393 recycled fluorescent tubes, hung in threes, all brittle. A ladder on a flexing ceiling grid is a strong argument for backup data lines.
+- [Acrylic Etchings](https://chrismoore.me/projects/acrylic-etchings/index.md): I hid wireless pixel decoders on the frames because the original power lines were mudded straight into the wall.
+- [Immersive Dance Floor Pillars](https://chrismoore.me/projects/immersive-dance-floor-pillars/index.md): Ten uneven columns, a hundred years old, and no drilling into structural wood. OSB, drywall mud, and weeks of sanding on a scissor lift.
+- [Immersive Video Layer](https://chrismoore.me/projects/immersive-video-layer/index.md): The eighty-foot screen pulled four hundred amps and cooked its stock power supplies in the club heat.
+- [Glass VIP Wall](https://chrismoore.me/projects/glass-vip-wall/index.md): Hundred-pound glass panels, walked out on suction cups, to fit a salvaged pixel grid into a five-inch gap.
+- [Entrance Hall](https://chrismoore.me/projects/entrance-hall/index.md): A dead thirty-foot LED tunnel, gutted to raw copper and rebuilt inside walls that were glued shut.
+- [LED Pixel Panel](https://chrismoore.me/projects/led-pixel-panel/index.md): With eight feet of clearance, we bolted altered dancefloor boards to aluminum track to build an array under an inch thick.
+- [Backboard](https://chrismoore.me/projects/backboard/index.md): Three days on an extension ladder, pulling thirty-pound plywood panels off a wall that was actively melting.
+- [Discobasket](https://chrismoore.me/projects/discobasket/index.md): Six people dancing inside a metal cage will grab whatever is in reach. Aluminum-backed strips, hose clamps buried in hot glue, no sharp edges.
+- [Lobby Wall](https://chrismoore.me/projects/lobby-wall/index.md): We spent weeks in the basement soldering five thousand joints by hand, then hung this double-sided array in five days.
+
+## Software (Applications)
+
+- [LithoLab](https://chrismoore.me/projects/litholab/index.md): Standard CMYK generators turn skin tones into magenta splotches, so I ported an open-source color lithophane engine to the browser.
+- [BorderBuilder](https://chrismoore.me/projects/borderbuilder/index.md): A lithophane goes in, a printable frame comes out. I tested the geometry on a cog, because if the math survives a cog it survives anything.
+- [TangiPix](https://chrismoore.me/projects/tangipix/index.md): Photo in, bead-curtain schematic out, with a bill of materials and numbered squares for hand sorting. Test subject: the Mona Lisa in neon.
+- [LithoPalletGen](https://chrismoore.me/projects/lithopalletgen/index.md): Surface texture broke a single-pixel eyedropper, so I wrote a client-side sampler to average colors from physical filament swatches.
+- [Strata - Digital Notebook](https://chrismoore.me/projects/strata-digital-notebook/index.md): OneNote's notebook structure, an infinite canvas, and a code editor that runs what you write. Every file lives in your own Google Drive.
+- [IdeaForge.AI](https://chrismoore.me/projects/ideaforge-ai/index.md): Raw thoughts go in. The model interviews you about the gaps, then hands back an execution plan, a budget, and a task list.
+- [Unfold](https://chrismoore.me/projects/unfold/index.md): Four decks of prompts for people on a video call who are tired of asking about the weather.
+- [Chronicle: Iterative Fiction Engine](https://chrismoore.me/projects/chronicle-iterative-fiction-engine/index.md): Every turn generates a scene, an illustration, and narration. Without a memory stack, the art drifted and the plot looped.
+- [CharGen.AI](https://chrismoore.me/projects/chargen-ai/index.md): The vision model kept rendering muscle definition straight through the shirt.
+- [Portfolio CMS](https://chrismoore.me/projects/portfolio-cms/index.md): Drop in a video. A server on my laptop strips the audio, encodes it, and folds the site into one HTML file in ten seconds.
+- [GeoLens Pro](https://chrismoore.me/projects/geolens-pro/index.md): A day on site leaves two hundred photos in one camera roll. This reads the GPS tag and files each one under the job it was shot at.
+- [PixelForge](https://chrismoore.me/projects/pixelforge/index.md): Pick a category, roll the dice, type nothing. It kept producing the same pose until I found I was feeding old prompts back into the context.
+
+## Tooling (Tools & Repair)
+
+- [LED Video Panel Service](https://chrismoore.me/projects/led-video-panel-service/index.md): One enamel-wire jumper pinched a live screw pad. The panel caught fire on site. I never routed a repair that way again.
+- [Lighting & SFX Service](https://chrismoore.me/projects/lighting-and-sfx-service/index.md): I wired AC into the DC side of a VL1000. The capacitors exploded and fire came out the side.
+- [Chain Hoist Service](https://chrismoore.me/projects/chain-hoist-service/index.md): A whole show of 1-ton motors sat in wet cases for days. Every one came apart for rust and new brake pads.
+- [Field Solder Station](https://chrismoore.me/projects/field-solder-station/index.md): Eighty strips, four meters straight up, soldered from a lift. Iron, spool, flux, wick, pump, and two helping hands in one printed block.
+- [Field Bench PSU](https://chrismoore.me/projects/field-bench-psu/index.md): 5, 12, or 24 volts off a laptop brick. It went up the ladder instead of the steel bench supply, and lasted until the voltmeter drifted.
+- [Extrusion Centering Sled](https://chrismoore.me/projects/extrusion-centering-sled/index.md): One pillar with a laser level looked awful. The jig found true center on its own, and the other 160 meters took an afternoon.
+- [LED PSU Boot Sequencer](https://chrismoore.me/projects/led-psu-boot-sequencer/index.md): Eighteen power supplies booting at once trip a breaker every time. Three boxes of relays stagger them five seconds apart.
+
+## Systems (Show Control)
+
+- [Que Bueno Suerte!](https://chrismoore.me/projects/que-bueno-suerte/index.md): Eleven rigs, two floors, one rack. The old software could not fade the mezzanine without moving the whole building.
+- [Temple SF](https://chrismoore.me/projects/temple-sf/index.md): Six teardowns before three control systems would talk to each other. The test was one slow diagonal line dragging across the ceiling.
+- [Temple Denver](https://chrismoore.me/projects/temple-denver/index.md): I bridged Resolume and Madrix over NDI until we could read a few words scaled across the room.
+
+## Contact
+
+- Email: chrismooredesignsllc@gmail.com
+- [LinkedIn](https://www.linkedin.com/in/christopher-moore-39a3b6211)
+- [GitHub](https://github.com/Elusid108)
+- [Instagram](https://www.instagram.com/pixel_freak/#)
