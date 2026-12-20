@@ -30,8 +30,3 @@ The sunflower photo prints correctly now. At the time of writing I have printed 
 - Image: [LithoLab — Software project, image 2 of 4](https://elusid108.github.io/portfolio-media-3/media/Apps/LithoLab/LithoLab-img-d37639.webp)
 - Image: [LithoLab — Software project, image 3 of 4](https://elusid108.github.io/portfolio-media-3/media/Apps/LithoLab/LithoLab-img-b14435.webp)
 - Image: [LithoLab — Software project, image 4 of 4](https://elusid108.github.io/portfolio-media-3/media/Apps/LithoLab/LithoLab-img-0ef368.webp)
-
-## Related projects
-
-- [BorderBuilder](https://chrismoore.me/projects/borderbuilder/)
-- [LithoPalletGen](https://chrismoore.me/projects/lithopalletgen/)

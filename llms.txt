@@ -76,9 +76,7 @@ Each project below links to a plain-Markdown version of its page. The same pages
 ## Software (Applications)
 
 - [LithoLab](https://chrismoore.me/projects/litholab/index.md): Standard CMYK generators turn skin tones into magenta splotches, so I ported an open-source color lithophane engine to the browser.
-- [BorderBuilder](https://chrismoore.me/projects/borderbuilder/index.md): A lithophane goes in, a printable frame comes out. I tested the geometry on a cog, because if the math survives a cog it survives anything.
 - [TangiPix](https://chrismoore.me/projects/tangipix/index.md): Photo in, bead-curtain schematic out, with a bill of materials and numbered squares for hand sorting. Test subject: the Mona Lisa in neon.
-- [LithoPalletGen](https://chrismoore.me/projects/lithopalletgen/index.md): Surface texture broke a single-pixel eyedropper, so I wrote a client-side sampler to average colors from physical filament swatches.
 - [Strata - Digital Notebook](https://chrismoore.me/projects/strata-digital-notebook/index.md): OneNote's notebook structure, an infinite canvas, and a code editor that runs what you write. Every file lives in your own Google Drive.
 - [IdeaForge.AI](https://chrismoore.me/projects/ideaforge-ai/index.md): Raw thoughts go in. The model interviews you about the gaps, then hands back an execution plan, a budget, and a task list.
 - [Unfold](https://chrismoore.me/projects/unfold/index.md): Four decks of prompts for people on a video call who are tired of asking about the weather.
